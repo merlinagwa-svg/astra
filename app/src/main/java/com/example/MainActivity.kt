@@ -49,12 +49,24 @@ class MainActivity : ComponentActivity() {
         configureAppCheck(this, intent)
         val firebaseReady = FirebaseApp.getApps(this).isNotEmpty()
 
+        val startupError: String? = if (!firebaseReady) {
+            "This APK was compiled without app/google-services.json, so Google Sign-In, cloud sync, and Gemini cannot initialize yet."
+        } else {
+            try {
+                // Verify Auth instance can initialize cleanly on this device
+                Firebase.auth.currentUser
+                null
+            } catch (e: Exception) {
+                "Firebase failed to start on this device: ${e.message ?: e.javaClass.simpleName}"
+            }
+        }
+
         enableEdgeToEdge()
 
         setContent {
             AstraTheme {
-                if (!firebaseReady) {
-                    FirebaseConfigMissingScreen()
+                if (startupError != null) {
+                    FirebaseConfigMissingScreen(detailMessage = startupError)
                 } else {
                     var currentUser by remember { mutableStateOf(Firebase.auth.currentUser) }
                     DisposableEffect(Unit) {
@@ -84,7 +96,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun FirebaseConfigMissingScreen() {
+private fun FirebaseConfigMissingScreen(detailMessage: String) {
     Scaffold(
         modifier = Modifier
             .fillMaxSize()
@@ -122,7 +134,7 @@ private fun FirebaseConfigMissingScreen() {
                         textAlign = TextAlign.Center
                     )
                     Text(
-                        text = "This APK was compiled without app/google-services.json, so Google Sign-In, cloud sync, and Gemini cannot initialize yet.",
+                        text = detailMessage,
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center
