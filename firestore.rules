@@ -1,0 +1,393 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Shared Security Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isOptionalString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isOptionalInt(data, key, minVal, maxVal) {
+      return !(key in data) || (data[key] is int && data[key] >= minVal && data[key] <= maxVal);
+    }
+
+    function isValidConversation(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+        data.persona is string && data.persona.size() >= 1 && data.persona.size() <= 64 &&
+        data.archived is bool &&
+        isOptionalString(data, 'folder', 64) &&
+        isOptionalString(data, 'projectId', 128) &&
+        isOptionalString(data, 'systemPrompt', 4000) &&
+        isOptionalString(data, 'modelId', 128) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidChatMessage(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.role in ['user', 'assistant', 'system'] &&
+        data.content is string && data.content.size() >= 1 && data.content.size() <= 60000 &&
+        data.bookmarked is bool &&
+        isOptionalString(data, 'modelId', 128) &&
+        isOptionalString(data, 'providerId', 64) &&
+        isOptionalString(data, 'routingReason', 256) &&
+        isOptionalString(data, 'branchParentId', 128) &&
+        isOptionalInt(data, 'latencyMs', 0, 600000) &&
+        isOptionalInt(data, 'tokenCount', 0, 2000000) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidProjectSpace(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+        data.description is string && data.description.size() <= 1000 &&
+        data.accentHex is string && data.accentHex.size() >= 4 && data.accentHex.size() <= 12 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidMemoryRecord(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.layer in ['SHORT_TERM', 'LONG_TERM', 'PROJECT', 'KNOWLEDGE', 'PROCEDURAL'] &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+        data.content is string && data.content.size() >= 1 && data.content.size() <= 12000 &&
+        data.source is string && data.source.size() <= 200 &&
+        data.approved is bool &&
+        isOptionalString(data, 'projectId', 128) &&
+        isOptionalString(data, 'tags', 300) &&
+        isOptionalString(data, 'expiresLabel', 64) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidWorkspaceTask(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+        data.completed is bool &&
+        data.priority in ['LOW', 'MEDIUM', 'HIGH'] &&
+        isOptionalString(data, 'details', 4000) &&
+        isOptionalString(data, 'dueLabel', 64) &&
+        isOptionalString(data, 'projectId', 128) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidWorkspaceNote(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+        data.body is string && data.body.size() <= 30000 &&
+        data.category is string && data.category.size() >= 1 && data.category.size() <= 64 &&
+        data.pinned is bool &&
+        isOptionalString(data, 'projectId', 128) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidResearchReport(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.query is string && data.query.size() >= 1 && data.query.size() <= 500 &&
+        data.mode in ['QUICK', 'DEEP', 'DIRECT_URL'] &&
+        data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 40000 &&
+        data.providerUsed is string && data.providerUsed.size() <= 128 &&
+        data.sourceCount is int && data.sourceCount >= 0 && data.sourceCount <= 100 &&
+        isOptionalString(data, 'folder', 80) &&
+        isOptionalString(data, 'sourceEntries', 15000) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidAgentRun(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.agentId is string && data.agentId.size() >= 1 && data.agentId.size() <= 64 &&
+        data.agentName is string && data.agentName.size() >= 1 && data.agentName.size() <= 80 &&
+        data.prompt is string && data.prompt.size() >= 1 && data.prompt.size() <= 8000 &&
+        data.status in ['RUNNING', 'COMPLETED', 'FAILED', 'CANCELLED'] &&
+        data.output is string && data.output.size() <= 40000 &&
+        data.stepsUsed is int && data.stepsUsed >= 0 && data.stepsUsed <= 50 &&
+        data.latencyMs is int && data.latencyMs >= 0 && data.latencyMs <= 600000 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidAutomationRule(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+        data.triggerText is string && data.triggerText.size() >= 1 && data.triggerText.size() <= 500 &&
+        data.actionText is string && data.actionText.size() >= 1 && data.actionText.size() <= 1000 &&
+        data.enabled is bool &&
+        isOptionalString(data, 'lastRunLabel', 64) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidGameProfile(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        data.platform is string && data.platform.size() >= 1 && data.platform.size() <= 64 &&
+        data.currentGoal is string && data.currentGoal.size() <= 400 &&
+        isOptionalString(data, 'progressNotes', 6000) &&
+        isOptionalString(data, 'collectionItems', 4000) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidArenaRecord(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.prompt is string && data.prompt.size() >= 1 && data.prompt.size() <= 4000 &&
+        data.modelA is string && data.modelA.size() >= 1 && data.modelA.size() <= 128 &&
+        data.modelB is string && data.modelB.size() >= 1 && data.modelB.size() <= 128 &&
+        data.winner is string && data.winner.size() >= 1 && data.winner.size() <= 128 &&
+        data.latencyAMs is int && data.latencyAMs >= 0 && data.latencyAMs <= 600000 &&
+        data.latencyBMs is int && data.latencyBMs >= 0 && data.latencyBMs <= 600000 &&
+        isOptionalString(data, 'notes', 1000) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidCreativeAssetMeta(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+        data.kind in ['IMAGE', 'VIDEO_PLAN', 'AUDIO_SCRIPT', 'DESIGN_BRIEF'] &&
+        data.prompt is string && data.prompt.size() >= 1 && data.prompt.size() <= 4000 &&
+        data.modelId is string && data.modelId.size() >= 1 && data.modelId.size() <= 128 &&
+        isOptionalString(data, 'notes', 20000) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidAuditLogEntry(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.action is string && data.action.size() >= 1 && data.action.size() <= 120 &&
+        data.category is string && data.category.size() >= 1 && data.category.size() <= 64 &&
+        data.detail is string && data.detail.size() <= 1000 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    // --- Strictly User-Scoped Collections ---
+    match /users/{userId} {
+      match /conversations/{conversationId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(conversationId);
+        allow create: if isOwner(userId) && isValidId(conversationId) &&
+          incoming().keys().hasAll(['userId', 'title', 'persona', 'archived', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'title', 'folder', 'projectId', 'persona', 'systemPrompt', 'modelId', 'archived', 'createdAt', 'updatedAt']) &&
+          isValidConversation(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(conversationId) &&
+          isValidConversation(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'folder', 'projectId', 'persona', 'systemPrompt', 'modelId', 'archived', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(conversationId);
+
+        match /messages/{messageId} {
+          allow list: if isOwner(userId);
+          allow get: if isOwner(userId) && isValidId(conversationId) && isValidId(messageId);
+          allow create: if isOwner(userId) && isValidId(conversationId) && isValidId(messageId) &&
+            incoming().keys().hasAll(['userId', 'role', 'content', 'bookmarked', 'createdAt', 'updatedAt']) &&
+            incoming().keys().hasOnly(['userId', 'role', 'content', 'modelId', 'providerId', 'routingReason', 'latencyMs', 'tokenCount', 'bookmarked', 'branchParentId', 'createdAt', 'updatedAt']) &&
+            isValidChatMessage(incoming(), userId);
+          allow update: if isOwner(userId) && isValidId(conversationId) && isValidId(messageId) &&
+            isValidChatMessage(incoming(), userId) &&
+            incoming().userId == existing().userId &&
+            incoming().createdAt == existing().createdAt &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['content', 'bookmarked', 'modelId', 'providerId', 'routingReason', 'latencyMs', 'tokenCount', 'updatedAt']);
+          allow delete: if isOwner(userId) && isValidId(conversationId) && isValidId(messageId);
+        }
+      }
+
+      match /projects/{projectId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(projectId);
+        allow create: if isOwner(userId) && isValidId(projectId) &&
+          incoming().keys().hasAll(['userId', 'name', 'description', 'accentHex', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'name', 'description', 'accentHex', 'createdAt', 'updatedAt']) &&
+          isValidProjectSpace(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(projectId) &&
+          isValidProjectSpace(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description', 'accentHex', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(projectId);
+      }
+
+      match /memories/{memoryId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(memoryId);
+        allow create: if isOwner(userId) && isValidId(memoryId) &&
+          incoming().keys().hasAll(['userId', 'layer', 'title', 'content', 'source', 'approved', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'layer', 'title', 'content', 'source', 'projectId', 'approved', 'tags', 'expiresLabel', 'createdAt', 'updatedAt']) &&
+          isValidMemoryRecord(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(memoryId) &&
+          isValidMemoryRecord(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['layer', 'title', 'content', 'source', 'projectId', 'approved', 'tags', 'expiresLabel', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(memoryId);
+      }
+
+      match /tasks/{taskId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(taskId);
+        allow create: if isOwner(userId) && isValidId(taskId) &&
+          incoming().keys().hasAll(['userId', 'title', 'completed', 'priority', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'title', 'details', 'completed', 'priority', 'dueLabel', 'projectId', 'createdAt', 'updatedAt']) &&
+          isValidWorkspaceTask(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(taskId) &&
+          isValidWorkspaceTask(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'details', 'completed', 'priority', 'dueLabel', 'projectId', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(taskId);
+      }
+
+      match /notes/{noteId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(noteId);
+        allow create: if isOwner(userId) && isValidId(noteId) &&
+          incoming().keys().hasAll(['userId', 'title', 'body', 'category', 'pinned', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'title', 'body', 'category', 'pinned', 'projectId', 'createdAt', 'updatedAt']) &&
+          isValidWorkspaceNote(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(noteId) &&
+          isValidWorkspaceNote(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'body', 'category', 'pinned', 'projectId', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(noteId);
+      }
+
+      match /researchReports/{reportId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(reportId);
+        allow create: if isOwner(userId) && isValidId(reportId) &&
+          incoming().keys().hasAll(['userId', 'query', 'mode', 'summary', 'providerUsed', 'sourceCount', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'query', 'mode', 'folder', 'summary', 'providerUsed', 'sourceEntries', 'sourceCount', 'createdAt', 'updatedAt']) &&
+          isValidResearchReport(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(reportId) &&
+          isValidResearchReport(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['folder', 'summary', 'sourceEntries', 'sourceCount', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(reportId);
+      }
+
+      match /agentRuns/{runId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(runId);
+        allow create: if isOwner(userId) && isValidId(runId) &&
+          incoming().keys().hasAll(['userId', 'agentId', 'agentName', 'prompt', 'status', 'output', 'stepsUsed', 'latencyMs', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'agentId', 'agentName', 'prompt', 'status', 'output', 'stepsUsed', 'latencyMs', 'createdAt', 'updatedAt']) &&
+          isValidAgentRun(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(runId) &&
+          isValidAgentRun(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          !(existing().status in ['COMPLETED', 'CANCELLED']) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'output', 'stepsUsed', 'latencyMs', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(runId);
+      }
+
+      match /automations/{ruleId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(ruleId);
+        allow create: if isOwner(userId) && isValidId(ruleId) &&
+          incoming().keys().hasAll(['userId', 'name', 'triggerText', 'actionText', 'enabled', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'name', 'triggerText', 'actionText', 'enabled', 'lastRunLabel', 'createdAt', 'updatedAt']) &&
+          isValidAutomationRule(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(ruleId) &&
+          isValidAutomationRule(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'triggerText', 'actionText', 'enabled', 'lastRunLabel', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(ruleId);
+      }
+
+      match /gameProfiles/{gameId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(gameId);
+        allow create: if isOwner(userId) && isValidId(gameId) &&
+          incoming().keys().hasAll(['userId', 'title', 'platform', 'currentGoal', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'title', 'platform', 'currentGoal', 'progressNotes', 'collectionItems', 'createdAt', 'updatedAt']) &&
+          isValidGameProfile(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(gameId) &&
+          isValidGameProfile(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'platform', 'currentGoal', 'progressNotes', 'collectionItems', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(gameId);
+      }
+
+      match /arenaRecords/{recordId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(recordId);
+        allow create: if isOwner(userId) && isValidId(recordId) &&
+          incoming().keys().hasAll(['userId', 'prompt', 'modelA', 'modelB', 'winner', 'latencyAMs', 'latencyBMs', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'prompt', 'modelA', 'modelB', 'winner', 'latencyAMs', 'latencyBMs', 'notes', 'createdAt', 'updatedAt']) &&
+          isValidArenaRecord(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(recordId) &&
+          isValidArenaRecord(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['winner', 'notes', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(recordId);
+      }
+
+      match /assets/{assetId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(assetId);
+        allow create: if isOwner(userId) && isValidId(assetId) &&
+          incoming().keys().hasAll(['userId', 'title', 'kind', 'prompt', 'modelId', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'title', 'kind', 'prompt', 'modelId', 'notes', 'createdAt', 'updatedAt']) &&
+          isValidCreativeAssetMeta(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(assetId) &&
+          isValidCreativeAssetMeta(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'notes', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(assetId);
+      }
+
+      match /auditLogs/{logId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(logId);
+        allow create: if isOwner(userId) && isValidId(logId) &&
+          incoming().keys().hasAll(['userId', 'action', 'category', 'detail', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'action', 'category', 'detail', 'createdAt', 'updatedAt']) &&
+          isValidAuditLogEntry(incoming(), userId);
+        allow update: if false; // Audit logs are append-only immutable records
+        allow delete: if isOwner(userId) && isValidId(logId);
+      }
+    }
+  }
+}

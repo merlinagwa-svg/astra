@@ -1,0 +1,278 @@
+{
+  "entities": {
+    "Conversation": {
+      "title": "Conversation",
+      "description": "A multi-turn AI chat conversation belonging to a user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "title": { "type": "string", "description": "Conversation title." },
+        "folder": { "type": "string", "description": "Optional folder label." },
+        "projectId": { "type": "string", "description": "Optional linked project ID." },
+        "persona": { "type": "string", "description": "Selected assistant persona." },
+        "systemPrompt": { "type": "string", "description": "Custom system instructions." },
+        "modelId": { "type": "string", "description": "Last used model identifier." },
+        "archived": { "type": "boolean", "description": "Whether archived." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp." }
+      },
+      "required": ["userId", "title", "persona", "archived", "createdAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "A single message within a conversation.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "role": { "type": "string", "enum": ["user", "assistant", "system"] },
+        "content": { "type": "string" },
+        "modelId": { "type": "string" },
+        "providerId": { "type": "string" },
+        "routingReason": { "type": "string" },
+        "latencyMs": { "type": "integer" },
+        "tokenCount": { "type": "integer" },
+        "bookmarked": { "type": "boolean" },
+        "branchParentId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "role", "content", "bookmarked", "createdAt", "updatedAt"]
+    },
+    "ProjectSpace": {
+      "title": "ProjectSpace",
+      "description": "Isolated project workspace grouping conversations, notes, tasks, and memories.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "accentHex": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "description", "accentHex", "createdAt", "updatedAt"]
+    },
+    "MemoryRecord": {
+      "title": "MemoryRecord",
+      "description": "Structured user-controlled memory entry across ASTRA's five memory layers.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "layer": { "type": "string", "enum": ["SHORT_TERM", "LONG_TERM", "PROJECT", "KNOWLEDGE", "PROCEDURAL"] },
+        "title": { "type": "string" },
+        "content": { "type": "string" },
+        "source": { "type": "string" },
+        "projectId": { "type": "string" },
+        "approved": { "type": "boolean" },
+        "tags": { "type": "string" },
+        "expiresLabel": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "layer", "title", "content", "source", "approved", "createdAt", "updatedAt"]
+    },
+    "WorkspaceTask": {
+      "title": "WorkspaceTask",
+      "description": "Productivity task tracked in ASTRA Nexus.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "details": { "type": "string" },
+        "completed": { "type": "boolean" },
+        "priority": { "type": "string", "enum": ["LOW", "MEDIUM", "HIGH"] },
+        "dueLabel": { "type": "string" },
+        "projectId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "completed", "priority", "createdAt", "updatedAt"]
+    },
+    "WorkspaceNote": {
+      "title": "WorkspaceNote",
+      "description": "Smart note stored in ASTRA Nexus.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "body": { "type": "string" },
+        "category": { "type": "string" },
+        "pinned": { "type": "boolean" },
+        "projectId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "body", "category", "pinned", "createdAt", "updatedAt"]
+    },
+    "ResearchReport": {
+      "title": "ResearchReport",
+      "description": "Saved web research report with verified citations.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "query": { "type": "string" },
+        "mode": { "type": "string", "enum": ["QUICK", "DEEP", "DIRECT_URL"] },
+        "folder": { "type": "string" },
+        "summary": { "type": "string" },
+        "providerUsed": { "type": "string" },
+        "sourceEntries": { "type": "string" },
+        "sourceCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "query", "mode", "summary", "providerUsed", "sourceCount", "createdAt", "updatedAt"]
+    },
+    "AgentRun": {
+      "title": "AgentRun",
+      "description": "Recorded autonomous agent task execution and output.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "agentId": { "type": "string" },
+        "agentName": { "type": "string" },
+        "prompt": { "type": "string" },
+        "status": { "type": "string", "enum": ["RUNNING", "COMPLETED", "FAILED", "CANCELLED"] },
+        "output": { "type": "string" },
+        "stepsUsed": { "type": "integer" },
+        "latencyMs": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "agentId", "agentName", "prompt", "status", "output", "stepsUsed", "latencyMs", "createdAt", "updatedAt"]
+    },
+    "AutomationRule": {
+      "title": "AutomationRule",
+      "description": "User-defined automation rule with trigger and action.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "triggerText": { "type": "string" },
+        "actionText": { "type": "string" },
+        "enabled": { "type": "boolean" },
+        "lastRunLabel": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "triggerText", "actionText", "enabled", "createdAt", "updatedAt"]
+    },
+    "GameProfile": {
+      "title": "GameProfile",
+      "description": "Personal game tracking profile inside ASTRA Gaming.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "platform": { "type": "string" },
+        "currentGoal": { "type": "string" },
+        "progressNotes": { "type": "string" },
+        "collectionItems": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "platform", "currentGoal", "createdAt", "updatedAt"]
+    },
+    "ArenaRecord": {
+      "title": "ArenaRecord",
+      "description": "Head-to-head model comparison record from Model Arena.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "prompt": { "type": "string" },
+        "modelA": { "type": "string" },
+        "modelB": { "type": "string" },
+        "winner": { "type": "string" },
+        "latencyAMs": { "type": "integer" },
+        "latencyBMs": { "type": "integer" },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "prompt", "modelA", "modelB", "winner", "latencyAMs", "latencyBMs", "createdAt", "updatedAt"]
+    },
+    "CreativeAssetMeta": {
+      "title": "CreativeAssetMeta",
+      "description": "Metadata for creative assets produced in ASTRA Studio.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "kind": { "type": "string", "enum": ["IMAGE", "VIDEO_PLAN", "AUDIO_SCRIPT", "DESIGN_BRIEF"] },
+        "prompt": { "type": "string" },
+        "modelId": { "type": "string" },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "kind", "prompt", "modelId", "createdAt", "updatedAt"]
+    },
+    "AuditLogEntry": {
+      "title": "AuditLogEntry",
+      "description": "Security and sensitive action audit record.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "action": { "type": "string" },
+        "category": { "type": "string" },
+        "detail": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "action", "category", "detail", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/conversations/{conversationId}": {
+      "schema": { "$ref": "#/entities/Conversation" },
+      "description": "User conversations."
+    },
+    "/users/{userId}/conversations/{conversationId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Messages inside a user conversation."
+    },
+    "/users/{userId}/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/ProjectSpace" },
+      "description": "User project workspaces."
+    },
+    "/users/{userId}/memories/{memoryId}": {
+      "schema": { "$ref": "#/entities/MemoryRecord" },
+      "description": "User persistent 5-layer memory entries."
+    },
+    "/users/{userId}/tasks/{taskId}": {
+      "schema": { "$ref": "#/entities/WorkspaceTask" },
+      "description": "User Nexus tasks."
+    },
+    "/users/{userId}/notes/{noteId}": {
+      "schema": { "$ref": "#/entities/WorkspaceNote" },
+      "description": "User Nexus smart notes."
+    },
+    "/users/{userId}/researchReports/{reportId}": {
+      "schema": { "$ref": "#/entities/ResearchReport" },
+      "description": "User saved research reports."
+    },
+    "/users/{userId}/agentRuns/{runId}": {
+      "schema": { "$ref": "#/entities/AgentRun" },
+      "description": "User agent run history."
+    },
+    "/users/{userId}/automations/{ruleId}": {
+      "schema": { "$ref": "#/entities/AutomationRule" },
+      "description": "User automation rules."
+    },
+    "/users/{userId}/gameProfiles/{gameId}": {
+      "schema": { "$ref": "#/entities/GameProfile" },
+      "description": "User gaming profiles."
+    },
+    "/users/{userId}/arenaRecords/{recordId}": {
+      "schema": { "$ref": "#/entities/ArenaRecord" },
+      "description": "User Model Arena evaluations."
+    },
+    "/users/{userId}/assets/{assetId}": {
+      "schema": { "$ref": "#/entities/CreativeAssetMeta" },
+      "description": "User Creative Studio metadata."
+    },
+    "/users/{userId}/auditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLogEntry" },
+      "description": "User security audit log."
+    }
+  }
+}

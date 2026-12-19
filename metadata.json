@@ -1,0 +1,6 @@
+{
+  "name": "ASTRA",
+  "description": "Unified multi-model AI ecosystem combining conversation, AI Council, web research, autonomous agents, persistent memory, creative studio, developer workspace, gaming intelligence, and productivity.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
