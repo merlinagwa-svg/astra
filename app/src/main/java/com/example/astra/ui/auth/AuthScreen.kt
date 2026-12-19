@@ -176,12 +176,20 @@ fun onGoogleSignInClicked(
             }
         } catch (e: GetCredentialCancellationException) {
             Log.w("Auth", "Google Sign-In cancelled or dismissed: ${e.message}", e)
-            onAuthCancelled()
+            val msg = e.message.orEmpty()
+            val isConfigError = msg.contains("284") || msg.contains("DEVELOPER", ignoreCase = true) ||
+                msg.contains("reauth", ignoreCase = true) || msg.contains("config", ignoreCase = true) ||
+                msg.contains("10:") || msg.contains("SHA", ignoreCase = true)
+            if (isConfigError) {
+                onAuthError("Google Sign-In was rejected ($msg). Make sure the APK is signed with the registered debug.keystore (DEBUG_KEYSTORE_BASE64).")
+            } else {
+                onAuthError("Sign-in cancelled or blocked. If you didn't cancel it, verify DEBUG_KEYSTORE_BASE64 matches Firebase's SHA-1 fingerprint.")
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             Log.e("Auth", "Google Sign-In failed", e)
-            onAuthError(e.localizedMessage ?: "Google Sign-In failed.")
+            onAuthError(e.localizedMessage ?: "Google Sign-In failed (${e.javaClass.simpleName}).")
         }
     }
 }
