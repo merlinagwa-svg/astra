@@ -47,6 +47,7 @@ import androidx.compose.material.icons.filled.CallSplit
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Mic
@@ -138,7 +139,8 @@ fun ChatScreen(
     onBranchFrom: (ChatMessage) -> Unit,
     onToggleBookmark: (ChatMessage) -> Unit,
     onSavePreferences: (autoRoute: Boolean, modelId: String, persona: String, systemPrompt: String, injectMemory: Boolean) -> Unit,
-    onDismissError: () -> Unit
+    onDismissError: () -> Unit,
+    onOpenVoiceMode: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
@@ -218,6 +220,9 @@ fun ChatScreen(
             subtitle = if (prefs.autoRouting) "Auto-Router • ${prefs.activePersona}" else activeModelLabel,
             onBack = onBack,
             trailing = {
+                IconButton(onClick = onOpenVoiceMode, modifier = Modifier.testTag("chat_voice_mode_button")) {
+                    Icon(Icons.Default.GraphicEq, contentDescription = "Open hands-free voice mode", tint = AstraEmerald)
+                }
                 IconButton(onClick = { showHistorySheet = true }, modifier = Modifier.testTag("chat_history_button")) {
                     Icon(Icons.Default.History, contentDescription = "Conversation history", tint = AstraTextPrimary)
                 }

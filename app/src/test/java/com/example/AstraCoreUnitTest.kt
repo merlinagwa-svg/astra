@@ -6,7 +6,10 @@ import com.example.astra.ai.TaskCategory
 import com.example.astra.data.model.MemoryRecord
 import com.example.astra.data.repository.AstraPrefs
 import com.example.astra.security.PromptGuard
+import com.example.astra.voice.PhoneActionParser
+import com.example.astra.voice.PhoneCommand
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -58,5 +61,48 @@ class AstraCoreUnitTest {
         assertTrue("4" in ids)
         assertFalse("2" in ids) // unapproved
         assertFalse("3" in ids) // wrong project
+    }
+
+    @Test
+    fun voiceParserRecognizesTimersAlarmsAndSafePhoneActions() {
+        val timer = PhoneActionParser.parse("set a timer for 10 minutes")
+        assertTrue(timer is PhoneCommand.SetTimer)
+        assertEquals(600, (timer as PhoneCommand.SetTimer).seconds)
+
+        val alarm = PhoneActionParser.parse("wake me up at 7:30 pm")
+        assertTrue(alarm is PhoneCommand.SetAlarm)
+        assertEquals(19, (alarm as PhoneCommand.SetAlarm).hour)
+        assertEquals(30, alarm.minute)
+
+        val dial = PhoneActionParser.parse("call 555-1234")
+        assertTrue(dial is PhoneCommand.DialNumber)
+
+        val maps = PhoneActionParser.parse("directions to airport")
+        assertTrue(maps is PhoneCommand.OpenMaps)
+
+        val wifi = PhoneActionParser.parse("open wi-fi settings")
+        assertTrue(wifi is PhoneCommand.OpenSettings)
+
+        val task = PhoneActionParser.parse("add task buy milk")
+        assertTrue(task is PhoneCommand.CreateTask)
+        assertEquals("Buy milk", (task as PhoneCommand.CreateTask).title)
+
+        val note = PhoneActionParser.parse("take a note check solar panels")
+        assertTrue(note is PhoneCommand.CreateNote)
+
+        val app = PhoneActionParser.parse("open camera")
+        assertTrue(app is PhoneCommand.OpenApp)
+
+        val normalChat = PhoneActionParser.parse("why is the sky blue")
+        assertNull(normalChat)
+    }
+
+    @Test
+    fun stripMarkdownCleansSpeechOutput() {
+        val cleaned = PhoneActionParser.stripMarkdownForSpeech("## Hello **ASTRA**\n- Use `kotlin` ```fun x() {}```")
+        assertFalse(cleaned.contains("**"))
+        assertFalse(cleaned.contains("##"))
+        assertFalse(cleaned.contains("```"))
+        assertTrue(cleaned.contains("Hello ASTRA"))
     }
 }

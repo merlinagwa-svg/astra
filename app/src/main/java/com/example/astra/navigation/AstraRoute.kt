@@ -3,6 +3,7 @@ package com.example.astra.navigation
 object AstraRoute {
     const val DASHBOARD = "dashboard"
     const val CHAT = "chat"
+    const val VOICE = "voice"
     const val COUNCIL = "council"
     const val ARENA = "arena"
     const val RESEARCH = "research"

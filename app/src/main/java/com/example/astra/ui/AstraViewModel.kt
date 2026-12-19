@@ -332,6 +332,51 @@ class AstraViewModel(
         sendMessage(lastUser.content, null, "")
     }
 
+    suspend fun askVoiceTurn(prompt: String, history: List<ChatTurn>): Result<String> {
+        return try {
+            val routing = aiRepository.routeRequest(prompt, hasImage = false, prefs = latestPrefs)
+            val memMatches = if (latestPrefs.injectMemoryEnabled) {
+                PromptGuard.retrieveRelevantMemories(prompt, memories.value, null, maxItems = 3)
+            } else emptyList()
+
+            val systemBuilder = StringBuilder()
+            systemBuilder.append(
+                "You are ASTRA in live hands-free voice assistant mode. " +
+                    "Reply naturally in 1 to 3 concise spoken sentences. " +
+                    "Never use markdown symbols, bullet lists, tables, code fences, or hashtags because your reply will be read aloud."
+            )
+            if (memMatches.isNotEmpty()) {
+                systemBuilder.append("\nRelevant approved user context:\n")
+                memMatches.forEach { m ->
+                    systemBuilder.append("${m.record.title}: ${m.record.content}\n")
+                }
+            }
+
+            val buffer = StringBuilder()
+            aiRepository.streamChat(
+                model = routing.selectedModel,
+                prompt = prompt,
+                systemPrompt = systemBuilder.toString(),
+                history = history.takeLast(8),
+                imageBitmap = null
+            ).collect { delta ->
+                buffer.append(delta)
+            }
+
+            val answer = buffer.toString().trim()
+            if (answer.isBlank()) {
+                Result.failure(IllegalStateException("Model returned an empty voice response."))
+            } else {
+                Result.success(answer)
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e(TAG, "Voice turn error", e)
+            Result.failure(e)
+        }
+    }
+
     fun branchFromMessage(msg: ChatMessage) {
         viewModelScope.launch {
             val newId = repo.createConversation(

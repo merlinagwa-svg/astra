@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.Brush
 import androidx.compose.material.icons.filled.ChatBubble
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.Dashboard
+import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Hub
 import androidx.compose.material.icons.filled.Psychology
@@ -95,6 +96,7 @@ fun DashboardScreen(
 ) {
     val divisions = listOf(
         DivisionItem("intel", "Intelligence", "Multi-model chat & routing", AstraRoute.CHAT, Icons.Default.ChatBubble, AstraCyan, "LIVE"),
+        DivisionItem("voice", "Voice Mode", "Hands-free talk & commands", AstraRoute.VOICE, Icons.Default.GraphicEq, AstraEmerald, "FREE"),
         DivisionItem("council", "AI Council", "Multi-model consensus", AstraRoute.COUNCIL, Icons.Default.Groups, AstraViolet, "LIVE"),
         DivisionItem("arena", "Model Arena", "Benchmark & rate models", AstraRoute.ARENA, Icons.Default.Balance, AstraElectricBlue, "LIVE"),
         DivisionItem("research", "Research", "Web search & URL synthesis", AstraRoute.RESEARCH, Icons.Default.TravelExplore, AstraEmerald, "HYBRID"),
@@ -190,6 +192,7 @@ fun DashboardScreen(
                     .horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
+                QuickActionPill("Voice", Icons.Default.GraphicEq, AstraEmerald, "qa_voice") { onNavigate(AstraRoute.VOICE) }
                 QuickActionPill("Ask AI", Icons.Default.AutoAwesome, AstraCyan, "qa_chat") { onNavigate(AstraRoute.CHAT) }
                 QuickActionPill("Council", Icons.Default.Groups, AstraViolet, "qa_council") { onNavigate(AstraRoute.COUNCIL) }
                 QuickActionPill("Research", Icons.Default.TravelExplore, AstraEmerald, "qa_research") { onNavigate(AstraRoute.RESEARCH) }

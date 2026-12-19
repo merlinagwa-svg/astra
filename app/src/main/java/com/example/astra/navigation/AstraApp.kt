@@ -55,6 +55,7 @@ import com.example.astra.ui.labs.LabsScreen
 import com.example.astra.ui.nexus.NexusScreen
 import com.example.astra.ui.research.ResearchScreen
 import com.example.astra.ui.studio.StudioScreen
+import com.example.astra.ui.voice.VoiceAssistantScreen
 import com.example.ui.theme.AstraCyan
 import com.example.ui.theme.AstraSurface
 import com.example.ui.theme.AstraTextSecondary
@@ -238,7 +239,18 @@ fun AstraApp(
                             onBranchFrom = vm::branchFromMessage,
                             onToggleBookmark = vm::toggleBookmark,
                             onSavePreferences = vm::saveChatPreferences,
-                            onDismissError = vm::dismissChatError
+                            onDismissError = vm::dismissChatError,
+                            onOpenVoiceMode = { navigateTo(AstraRoute.VOICE) }
+                        )
+                    }
+
+                    composable(AstraRoute.VOICE) {
+                        VoiceAssistantScreen(
+                            onBack = { navController.popBackStack() },
+                            onAskVoiceTurn = vm::askVoiceTurn,
+                            onAddTask = vm::addTask,
+                            onAddNote = vm::addNote,
+                            onNavigateRoute = ::navigateTo
                         )
                     }
 
