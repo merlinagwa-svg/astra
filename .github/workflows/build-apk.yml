@@ -105,11 +105,13 @@ jobs:
         run: |
           APK_PATH="$(ls -1 app/build/outputs/apk/debug/*.apk | head -n 1)"
           APK_SIZE="$(du -h "$APK_PATH" | cut -f1)"
+          SHA1="$(keytool -list -v -keystore debug.keystore -storepass android 2>/dev/null | grep -m1 'SHA1:' | sed 's/.*SHA1:[[:space:]]*//')"
           {
             echo "### ASTRA Debug APK Ready"
             echo "- **APK:** \`$(basename "$APK_PATH")\` ($APK_SIZE)"
             echo "- **Firebase config:** ${FIREBASE_CONFIG}"
             echo "- **Signing keystore:** ${KEYSTORE_STATUS}"
+            echo "- **SHA-1:** \`${SHA1}\`"
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload APK artifact
